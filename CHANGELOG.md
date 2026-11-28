@@ -4,6 +4,12 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [1.8.10] - 2026-11-29
+### Fixed
+- A routine call or other statement on its own line is no longer taken as a declaration. The patterns for declarations without `DECL` (such as `INT counter=5`) matched across line breaks, so `ENDLOOP` followed by `UnknownRoutine()` on the next line declared `UnknownRoutine` for the whole workspace, and the undeclared identifier check stayed silent for it everywhere. All declaration patterns now stay within one line.
+
+---
+
 ## [1.8.9] - 2026-11-28
 ### Added
 - The routines of the KSS system modules `$OPERATE` and `$OPERATE_2` (KSS 9.2 to 9.3.4), such as `SET_POSITION_CTRL`, `GET_SYSTEM_DATA`, `ROUND` or `SET_CART_IMPEDANCE_CTRL` or `SET_ADDITIONAL_LOAD`, are known without any file in the workspace: 124 names were added to the built-in list. Calls are no longer reported as undeclared, and the names are offered as completions.

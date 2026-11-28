@@ -1745,8 +1745,10 @@ class DeclaredVariableCollector {
 
     // Match DECL statements with optional GLOBAL before or after. Type names may
     // contain '$' (e.g. DECL TYP$MSG_DLG ST$MSG_DLG in $config.dat).
+    // All declaration patterns stay within one line: with \s they ran across line
+    // breaks, so "ENDLOOP" followed by a call on the next line declared the call.
     const declRegex = new RegExp(
-      `^\\s*(GLOBAL\\s+)?DECL\\s+(GLOBAL\\s+)?(?:CONST\\s+)?(${KRL_IDENTIFIER_SOURCE})\\s+([^\\r\\n;]+)`, 'gim'
+      `^[ \\t]*(GLOBAL[ \\t]+)?DECL[ \\t]+(GLOBAL[ \\t]+)?(?:CONST[ \\t]+)?(${KRL_IDENTIFIER_SOURCE})[ \\t]+([^\\r\\n;]+)`, 'gim'
     );
 
     let match: RegExpExecArray | null;
@@ -1763,7 +1765,7 @@ class DeclaredVariableCollector {
       }
     }
 
-    const globalTypeRegex = /^\s*GLOBAL\s+(?:CONST\s+)?(\w+)\s+([^\r\n;]+)/gim;
+    const globalTypeRegex = /^[ \t]*GLOBAL[ \t]+(?:CONST[ \t]+)?(\w+)[ \t]+([^\r\n;]+)/gim;
     while ((match = globalTypeRegex.exec(textWithoutStrucs)) !== null) {
       const type = match[1];
       // ENUM values are not variables
@@ -1778,7 +1780,7 @@ class DeclaredVariableCollector {
       }
     }
 
-    const signalRegex = new RegExp(`^\\s*(GLOBAL\\s+)?SIGNAL\\s+(${KRL_IDENTIFIER_SOURCE})`, 'gim');
+    const signalRegex = new RegExp(`^[ \\t]*(GLOBAL[ \\t]+)?SIGNAL[ \\t]+(${KRL_IDENTIFIER_SOURCE})`, 'gim');
     while ((match = signalRegex.exec(textWithoutStrucs)) !== null) {
       const name = match[2];
       if (!this.variables.has(name)) {
@@ -1786,7 +1788,7 @@ class DeclaredVariableCollector {
       }
     }
 
-    const typedDataRegex = /^\s*(?:GLOBAL\s+)?(?:CONST\s+)?([A-Za-z_][A-Za-z0-9_$]*)\s+([^\r\n;]+)/gim;
+    const typedDataRegex = /^[ \t]*(?:GLOBAL[ \t]+)?(?:CONST[ \t]+)?([A-Za-z_][A-Za-z0-9_$]*)[ \t]+([^\r\n;]+)/gim;
     while ((match = typedDataRegex.exec(textWithoutStrucs)) !== null) {
       const type = match[1];
       const upperType = type.toUpperCase();
