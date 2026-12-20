@@ -7,6 +7,7 @@ import {
 } from 'vscode-languageclient/node';
 import * as path from 'path';
 import * as fs from 'fs';
+import { declarationCode, DeclaredName, getVariableListNames } from './variableList';
 
 // Diagnostic collection for KRL language
 const diagnosticCollection = vscode.languages.createDiagnosticCollection('krl');
@@ -28,14 +29,9 @@ function getValidationConfig(): ValidationConfig {
     variableNameSyntax: cfg.get<boolean>('validation.variableNameSyntax', true),
     undeclaredIdentifiers: cfg.get<boolean>('validation.undeclaredIdentifiers', true),
     globalUsage: cfg.get<boolean>('validation.globalUsage', true),
-    defdatPublicGlobalRequired: cfg.get<boolean>('validation.defdatPublicGlobalRequired', true),
+    defdatPublicGlobalRequired: cfg.get<boolean>('validation.defdatPublicGlobalRequired', false),
     defdatNonPublicGlobalForbidden: cfg.get<boolean>('validation.defdatNonPublicGlobalForbidden', true),
   };
-}
-
-interface DeclaredName {
-  name: string;
-  start: number;
 }
 
 // Folding entries of the KRL context menu. Each KRL command forwards to the
@@ -184,11 +180,12 @@ function validateKrlText(uri: vscode.Uri, lines: string[]): void {
   for (let i = 0; i < lines.length; i++) {
     try {
       const fullText = lines[i];
-      const lineText = fullText.split(';')[0].trim(); // Ignore comments
+      const code = declarationCode(fullText);
+      const lineText = code.trim();
       if (lineText.startsWith('&')) continue;
 
       if ((cfg.variableNameLength || cfg.variableNameSyntax) && isVariableDeclarationLine(lineText)) {
-        for (const declaredName of getDeclaredNames(fullText)) {
+        for (const declaredName of getDeclaredNames(code)) {
           if (isSystemVariableName(declaredName.name)) continue;
 
           if (cfg.variableNameLength && declaredName.name.length > 24) {
@@ -216,7 +213,7 @@ function validateKrlText(uri: vscode.Uri, lines: string[]): void {
 
       // Check for standalone GLOBAL usage without DECL, DEF, DEFFCT, STRUC, SIGNAL
       if (cfg.globalUsage && /\bGLOBAL\b/i.test(lineText) && !/\b(DECL|DEF|DEFFCT|STRUC|SIGNAL|ENUM)\b/i.test(lineText)&& !/\b(INT|REAL|FRAME|CHAR|BOOL|STRING|E6AXIS|E6POS|AXIS|LOAD)\b/i.test(lineText)) {
-        const globalMatch = /\bGLOBAL\b/i.exec(fullText);
+        const globalMatch = /\bGLOBAL\b/i.exec(code);
         const globalIndex = globalMatch ? globalMatch.index : 0;
         const range = new vscode.Range(i, globalIndex, i, globalIndex + 'GLOBAL'.length);
         diagnostics.push(new vscode.Diagnostic(
@@ -237,9 +234,7 @@ function isVariableDeclarationLine(lineText: string): boolean {
   return /^\s*(?:(?:GLOBAL\s+)?DECL|DECL\s+GLOBAL|(?:GLOBAL\s+)?SIGNAL|(?:GLOBAL\s+)?STRUC|GLOBAL\s+(?:CONST\s+)?(?:INT|REAL|BOOL|CHAR|STRING|FRAME|E6POS|E6AXIS|AXIS|LOAD|LOAD_DATA)\b)/i.test(lineText);
 }
 
-function getDeclaredNames(fullLine: string): DeclaredName[] {
-  const commentStart = fullLine.indexOf(';');
-  const code = commentStart >= 0 ? fullLine.slice(0, commentStart) : fullLine;
+function getDeclaredNames(code: string): DeclaredName[] {
   const trimmed = code.trimStart();
   const offset = code.length - trimmed.length;
 
@@ -267,26 +262,6 @@ function getDeclaredNames(fullLine: string): DeclaredName[] {
   const varPart = declMatch[2];
   const varOffset = offset + declMatch[0].length - varPart.length;
   return getVariableListNames(varPart, varOffset);
-}
-
-function getVariableListNames(varPart: string, offset: number): DeclaredName[] {
-  const names: DeclaredName[] = [];
-  const tokens = splitRespectingBrackets(varPart);
-  let searchStart = 0;
-
-  for (const token of tokens) {
-    const tokenIndex = varPart.indexOf(token, searchStart);
-    searchStart = tokenIndex + token.length;
-    const candidate = /^[\s]*([^\s=\[]+)/.exec(token);
-    if (!candidate) continue;
-
-    names.push({
-      name: candidate[1],
-      start: offset + tokenIndex + candidate[0].indexOf(candidate[1])
-    });
-  }
-
-  return names;
 }
 
 function getStructMemberNames(memberPart: string, offset: number): DeclaredName[] {
@@ -320,28 +295,6 @@ function getInvalidVariableNameReason(name: string): string | undefined {
 
 function isSystemVariableName(name: string): boolean {
   return /^\$[A-Za-z_][A-Za-z0-9_]*$/.test(name);
-}
-
-function splitRespectingBrackets(input: string): string[] {
-  const result: string[] = [];
-  let current = '';
-  let bracketDepth = 0;
-
-  for (let i = 0; i < input.length; i++) {
-    const char = input[i];
-    if (char === '[') bracketDepth++;
-    if (char === ']') bracketDepth = Math.max(0, bracketDepth - 1);
-
-    if (char === ',' && bracketDepth === 0) {
-      result.push(current.trim());
-      current = '';
-    } else {
-      current += char;
-    }
-  }
-
-  if (current.trim()) result.push(current.trim());
-  return result;
 }
 
 /**

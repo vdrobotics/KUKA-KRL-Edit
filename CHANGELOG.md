@@ -4,6 +4,19 @@ All notable changes to this project will be documented in this file.
 
 ---
 
+## [1.8.12] - 2026-12-20
+### Fixed
+- The variable name checker now skips fields in nested structure initializers, including fields immediately followed by an opening brace. Commas in array dimensions, calls and quoted values no longer split a declaration either.
+
+---
+
+## [1.8.11] - 2026-12-20
+### Fixed
+- PUBLIC data lists can contain both local and GLOBAL declarations. The style warning for local declarations is now opt-in via `kukaKrl.validation.defdatPublicGlobalRequired`.
+- Only the PUBLIC keyword in a DEFDAT header marks the list as public. Names and comments containing PUBLIC no longer hide errors in private data lists.
+
+---
+
 ## [1.8.10] - 2026-11-29
 ### Fixed
 - A routine call or other statement on its own line is no longer taken as a declaration. The patterns for declarations without `DECL` (such as `INT counter=5`) matched across line breaks, so `ENDLOOP` followed by `UnknownRoutine()` on the next line declared `UnknownRoutine` for the whole workspace, and the undeclared identifier check stayed silent for it everywhere. All declaration patterns now stay within one line.

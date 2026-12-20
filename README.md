@@ -23,7 +23,7 @@ This extension is maintained by VDRobotics and is based on the original KUKA KRL
 
 ## Configuration
 
-Each diagnostic can be toggled independently in `settings.json`. All default to `true`.
+Each diagnostic can be toggled independently in `settings.json`. The optional style check for local declarations in PUBLIC data lists is off by default. All other checks are on by default.
 
 ```json
 {
@@ -31,7 +31,7 @@ Each diagnostic can be toggled independently in `settings.json`. All default to 
   "kukaKrl.validation.variableNameSyntax": true,
   "kukaKrl.validation.undeclaredIdentifiers": true,
   "kukaKrl.validation.globalUsage": true,
-  "kukaKrl.validation.defdatPublicGlobalRequired": true,
+  "kukaKrl.validation.defdatPublicGlobalRequired": false,
   "kukaKrl.validation.defdatNonPublicGlobalForbidden": true
 }
 ```

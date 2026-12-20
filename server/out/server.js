@@ -55,9 +55,9 @@ let functionsDeclaredByRoot = new Map();
 let mergedVariables = [];
 let workspaceDeclaredNameCacheByRoot = new Map();
 // Server-side validation toggles, pushed by the client via 'custom/setValidationConfig'.
-// Defaults match package.json: all checks on.
+// PUBLIC allows local declarations. Requiring GLOBAL is an optional style rule.
 const serverValidationConfig = {
-    defdatPublicGlobalRequired: true,
+    defdatPublicGlobalRequired: false,
     defdatNonPublicGlobalForbidden: true,
     undeclaredIdentifiers: true,
 };
@@ -1160,60 +1160,40 @@ function validateDocument(document, connection) {
 function validateDatFile(document) {
     const diagnostics = [];
     const lines = document.getText().split(/\r?\n/);
-    let insideDefdat = false;
-    let insidePublicDefdat = false;
+    let isPublic;
     for (let i = 0; i < lines.length; i++) {
-        const line = lines[i].trim();
-        // Detect start of DEFDAT
-        const defdatMatch = line.match(/^DEFDAT\s+(\w+)(?:\s+PUBLIC)?/i);
-        if (defdatMatch) {
-            insideDefdat = true;
-            insidePublicDefdat = /PUBLIC/i.test(line);
+        const code = stripLineComment(lines[i]);
+        const line = code.trim();
+        const header = line.match(/^DEFDAT\s+[\w$]+(?:\s+(PUBLIC)\b)?/i);
+        if (header) {
+            isPublic = !!header[1];
             continue;
         }
-        // Detect end of DEFDAT
-        if (/^ENDDAT/i.test(line)) {
-            insideDefdat = false;
-            insidePublicDefdat = false;
+        if (/^ENDDAT\b/i.test(line)) {
+            isPublic = undefined;
             continue;
         }
-        if (insideDefdat) {
-            const declMatch = line.match(/^(DECL|SIGNAL|STRUC)\b/i);
-            if (!declMatch)
-                continue;
-            if (insidePublicDefdat) {
-                if (serverValidationConfig.defdatPublicGlobalRequired && !/^\s*(?:DECL\s+)?GLOBAL\b/i.test(line)) {
-                    const newDiagnostic = {
-                        severity: node_1.DiagnosticSeverity.Warning,
-                        range: {
-                            start: { line: i, character: 0 },
-                            end: { line: i, character: line.length }
-                        },
-                        message: `Declaration is not GLOBAL but DEFDAT is PUBLIC.`,
-                        source: 'Kuka-krl-assistant'
-                    };
-                    if (!isDuplicateDiagnostic(newDiagnostic, diagnostics)) {
-                        diagnostics.push(newDiagnostic);
-                    }
-                }
-            }
-            else {
-                if (serverValidationConfig.defdatNonPublicGlobalForbidden && /^\s*(?:DECL\s+)?GLOBAL\b/i.test(line)) {
-                    const newDiagnostic = {
-                        severity: node_1.DiagnosticSeverity.Error,
-                        range: {
-                            start: { line: i, character: 0 },
-                            end: { line: i, character: line.length }
-                        },
-                        message: `Declaration  is GLOBAL but DEFDAT is not PUBLIC.`,
-                        source: 'Kuka-krl-assistant'
-                    };
-                    if (!isDuplicateDiagnostic(newDiagnostic, diagnostics)) {
-                        diagnostics.push(newDiagnostic);
-                    }
-                }
-            }
-        }
+        if (isPublic === undefined || !/^(?:GLOBAL\s+)?(?:DECL|SIGNAL|STRUC)\b/i.test(line))
+            continue;
+        const isGlobal = /^(?:DECL\s+)?GLOBAL\b/i.test(line);
+        if (isPublic === isGlobal)
+            continue;
+        if (isPublic && !serverValidationConfig.defdatPublicGlobalRequired)
+            continue;
+        if (!isPublic && !serverValidationConfig.defdatNonPublicGlobalForbidden)
+            continue;
+        const start = code.indexOf(line);
+        diagnostics.push({
+            severity: isPublic ? node_1.DiagnosticSeverity.Warning : node_1.DiagnosticSeverity.Error,
+            range: {
+                start: { line: i, character: start },
+                end: { line: i, character: start + line.length }
+            },
+            message: isPublic
+                ? 'Local declaration in a PUBLIC data list. The configured style requires GLOBAL.'
+                : 'Declaration is GLOBAL but DEFDAT is not PUBLIC.',
+            source: 'Kuka-krl-assistant'
+        });
     }
     return diagnostics;
 }

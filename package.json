@@ -2,7 +2,7 @@
   "name": "kuka-krl-edit",
   "displayName": "KUKA KRL Edit",
   "description": "Language features for KUKA KRL",
-  "version": "1.8.10",
+  "version": "1.8.12",
   "publisher": "VDRobotics",
   "license": "MIT",
   "icon": "media/icon.png",
@@ -257,8 +257,8 @@
         },
         "kukaKrl.validation.defdatPublicGlobalRequired": {
           "type": "boolean",
-          "default": true,
-          "description": "Warning when a DECL/SIGNAL/STRUC inside DEFDAT ... PUBLIC is missing the GLOBAL modifier."
+          "default": false,
+          "description": "Optional style check. Warn about local DECL, SIGNAL or STRUC declarations in a PUBLIC data list. Local and GLOBAL declarations can coexist."
         },
         "kukaKrl.validation.defdatNonPublicGlobalForbidden": {
           "type": "boolean",
@@ -269,7 +269,8 @@
     }
   },
   "scripts": {
-    "compile": "tsc -b client server"
+    "compile": "tsc -b client server",
+    "test": "npm run compile && node --test tests/datValidation.test.cjs tests/variableList.test.cjs"
   },
   "devDependencies": {
     "typescript": "^4.9.5"
